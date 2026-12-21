@@ -1,0 +1,25 @@
+name: AUREN risk alert
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+jobs:
+  risk-alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: auren_state.json
+          key: auren-state-${{ github.run_id }}
+          restore-keys: auren-state-
+      - name: Score portfolio and alert on change
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          set +e
+          python3 auren_risk_alert.py
+          code=$?
+          # exit 1 = alert fired (expected), exit 2 = API down (fail the job)
+          if [ "$code" = "2" ]; then exit 1; fi
+          exit 0
