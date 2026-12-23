@@ -1,25 +1,36 @@
-name: AUREN risk alert
+name: AUREN Risk Alert
 on:
   schedule:
-    - cron: "0 */6 * * *"
+    - cron: "0 */6 * * *"  # every 6 hours at minute 0
   workflow_dispatch:
+permissions:
+  contents: read
+  id: read
+  contents: write
+  issues: read
+  pull-requests: read
 jobs:
   risk-alert:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          path: auren_state.json
-          key: auren-state-${{ github.run_id }}
-          restore-keys: auren-state-
-      - name: Score portfolio and alert on change
+          python-version: "3.11"
+      - name: Install dependencies (none needed - zero-dependency)
+        run: echo "Zero-dependency: no install needed"
+      - name: Run AUREN Risk Alert
         env:
+          AUREN_API: https://auren-api-8yrq.onrender.com
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          AUREN_WEIGHTS: '{"NVDA": 0.40, "MSFT": 0.30, "GOOGL": 0.15, "ETH-USD": 0.15}'
         run: |
-          set +e
           python3 auren_risk_alert.py
-          code=$?
-          # exit 1 = alert fired (expected), exit 2 = API down (fail the job)
-          if [ "$code" = "2" ]; then exit 1; fi
-          exit 0
+          # Exit code handling for workflow
+          if [ "$?" -eq 1 ]; then
+            echo "::notice ::Risk alert fired (check above for details)"
+          fi
+          if [ "$?" -eq 2 ]; then
+            echo "::warning ::API unreachable, retry on next run"
+          fi
